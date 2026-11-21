@@ -32,3 +32,12 @@ generate:
 release-check:
 	@test -n "$(VERSION)" || { echo 'VERSION is required' >&2; exit 1; }
 	plugin/scripts/check-release.sh "$(VERSION)"
+
+.PHONY: launch-log-check launch-log-check-modules
+launch-log-check:
+	scripts/check-candidate.sh launch-log-check-modules
+
+launch-log-check-modules:
+	GOWORK=off go test ./...
+	cd plugin && GOWORK=off go test ./... -run 'TestLaunchLog(Read|Store|Transport|Compat)' -count=1
+	cd plugin && GOWORK=off go test -race . -run 'TestLaunchLogTransport' -count=1

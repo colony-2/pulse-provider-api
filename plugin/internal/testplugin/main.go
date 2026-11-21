@@ -120,7 +120,11 @@ func main() {
 		if mode == "initerror" {
 			return nil, cleanup, errors.New("sentinel private initialization")
 		}
-		return &fixture{dir: dir, mode: mode}, cleanup, nil
+		f := &fixture{dir: dir, mode: mode}
+		if mode == "retained" {
+			return newRetainedFixture(f, in.Lifetime), cleanup, nil
+		}
+		return f, cleanup, nil
 	}
 	opts := plugin.ServeOptions{Implementation: "fixture", Version: "1.0.0", FactoryTimeout: factoryTimeout(), ShutdownTimeout: 300 * time.Millisecond, MaxMessageBytes: serverLimit()}
 	var e error

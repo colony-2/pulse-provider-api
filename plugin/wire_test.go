@@ -22,7 +22,18 @@ func TestEveryAPIFieldAndExactRoundTrip(t *testing.T) {
 	inventory := map[string][]string{
 		"Capabilities": {"Bases", "BasesComplete"}, "BaseCapabilities": {"Name", "Capabilities"}, "Allocation": {"CPUMillis", "MemoryBytes", "ScratchBytes", "Base", "Capabilities"}, "JobRef": {"JobDB", "InstanceID", "TenantID", "JobID"}, "Launch": {"LaunchID", "Allocation", "Job", "Lease", "TimeoutSeconds", "StartBefore"}, "Submission": {"LaunchID", "Status", "Reason"}, "ListRequest": {"PageSize", "PageToken", "LaunchID"}, "ListResponse": {"Items", "NextPageToken"}, "Instance": {"ID", "LaunchID", "State", "Job", "Refs", "CreatedAt", "StartedAt"},
 	}
-	for _, v := range []any{api.Capabilities{}, api.BaseCapabilities{}, api.Allocation{}, api.JobRef{}, api.Launch{}, api.Submission{}, api.ListRequest{}, api.ListResponse{}, api.Instance{}} {
+	for name, fields := range map[string][]string{
+		"SubmitOptions": {"Listener"}, "ListenOptions": {"Context", "Duration", "OnLog"},
+		"LaunchLog":         {"LaunchID", "SubscriptionID", "Sequence", "Timestamp", "Source", "Data"},
+		"SourceStatus":      {"LaunchID", "Source", "State", "Closed", "LastSequence", "Cause"},
+		"ListenerResult":    {"Reason", "Cause", "Coverage"},
+		"LaunchLogRequest":  {"LaunchID", "PageSize", "PageToken"},
+		"LaunchLogResponse": {"Records", "NextPageToken", "HasMore", "Finalized", "Incomplete", "EstimatedTotalSizeBytes"},
+		"LaunchLogRecord":   {"Sequence", "Timestamp", "Source", "Data"},
+	} {
+		inventory[name] = fields
+	}
+	for _, v := range []any{api.Capabilities{}, api.BaseCapabilities{}, api.Allocation{}, api.JobRef{}, api.Launch{}, api.Submission{}, api.ListRequest{}, api.ListResponse{}, api.Instance{}, api.SubmitOptions{}, api.ListenOptions{}, api.LaunchLog{}, api.SourceStatus{}, api.ListenerResult{}, api.LaunchLogRequest{}, api.LaunchLogResponse{}, api.LaunchLogRecord{}} {
 		typ := reflect.TypeOf(v)
 		var fields []string
 		for i := 0; i < typ.NumField(); i++ {
@@ -32,39 +43,41 @@ func TestEveryAPIFieldAndExactRoundTrip(t *testing.T) {
 			t.Fatalf("pinned API mapping changed: %s %v", typ.Name(), fields)
 		}
 	}
-	root, e := parser.ParseFile(token.NewFileSet(), "../provider.go", nil, 0)
-	if e != nil {
-		t.Fatal(e)
-	}
-	ast.Inspect(root, func(n ast.Node) bool {
-		ts, ok := n.(*ast.TypeSpec)
-		if !ok {
-			return true
+	for _, file := range []string{"../provider.go", "../launch_logs.go", "../launch_log_read.go"} {
+		root, e := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+		if e != nil {
+			t.Fatal(e)
 		}
-		want, ok := inventory[ts.Name.Name]
-		if !ok {
-			return false
-		}
-		st, ok := ts.Type.(*ast.StructType)
-		if !ok {
-			t.Fatal("API struct removed")
-		}
-		var fields []string
-		for _, f := range st.Fields.List {
-			if len(f.Names) == 0 {
-				fields = append(fields, f.Type.(*ast.Ident).Name)
-			} else {
-				for _, name := range f.Names {
-					fields = append(fields, name.Name)
+		ast.Inspect(root, func(n ast.Node) bool {
+			ts, ok := n.(*ast.TypeSpec)
+			if !ok {
+				return true
+			}
+			want, ok := inventory[ts.Name.Name]
+			if !ok {
+				return false
+			}
+			st, ok := ts.Type.(*ast.StructType)
+			if !ok {
+				t.Fatal("API struct removed")
+			}
+			var fields []string
+			for _, f := range st.Fields.List {
+				if len(f.Names) == 0 {
+					fields = append(fields, f.Type.(*ast.Ident).Name)
+				} else {
+					for _, name := range f.Names {
+						fields = append(fields, name.Name)
+					}
 				}
 			}
-		}
-		if !reflect.DeepEqual(fields, want) {
-			t.Fatalf("root API changed: %s %v", ts.Name, fields)
-		}
-		delete(inventory, ts.Name.Name)
-		return false
-	})
+			if !reflect.DeepEqual(fields, want) {
+				t.Fatalf("root API changed: %s %v", ts.Name, fields)
+			}
+			delete(inventory, ts.Name.Name)
+			return false
+		})
+	}
 	if len(inventory) != 0 {
 		t.Fatal("missing root types", inventory)
 	}

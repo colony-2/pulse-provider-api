@@ -31,7 +31,7 @@ func logHarness(t *testing.T, options LogOptions) (*sessionCaller, *server, *rev
 	if e != nil {
 		t.Fatal(e)
 	}
-	g := &generation{id: 1, limit: 1024, rpc: wire.NewProviderClient(conn), ctx: lifetime, cancel: cancel}
+	g := &generation{id: 1, limit: 1024, rpc: wire.NewProviderClient(conn), conn: conn, ctx: lifetime, cancel: cancel}
 	p := &sessionCaller{opts: StartOptions{CallTimeout: time.Second, LogOptions: options}, current: g, ctx: lifetime, cancel: cancel, permits: make(chan struct{}, 4)}
 	t.Cleanup(func() { cancel(); gs.Stop(); _ = conn.Close(); _ = listener.Close() })
 	return p, s, native

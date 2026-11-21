@@ -94,14 +94,26 @@ require (
 	if e = os.Mkdir(fixtureDir, 0700); e != nil {
 		t.Fatal(e)
 	}
-	for _, name := range []string{"main.go", "logs.go"} {
+	for _, name := range []string{"main.go", "logs.go", "launch_log_read.go"} {
 		b, e := os.ReadFile(filepath.Join("internal", "testplugin", name))
 		if e != nil {
 			t.Fatal(e)
 		}
+		b = []byte(strings.ReplaceAll(string(b), "github.com/colony-2/pulse-provider-api/plugin/internal/testlogstore", "example.org/consumer/internal/testlogstore"))
 		if e = os.WriteFile(filepath.Join(fixtureDir, name), b, 0600); e != nil {
 			t.Fatal(e)
 		}
+	}
+	storeDir := filepath.Join(dir, "internal", "testlogstore")
+	if e = os.MkdirAll(storeDir, 0700); e != nil {
+		t.Fatal(e)
+	}
+	storeSource, e := os.ReadFile(filepath.Join("internal", "testlogstore", "store.go"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(filepath.Join(storeDir, "store.go"), storeSource, 0600); e != nil {
+		t.Fatal(e)
 	}
 	command(t, dir, []string{"GOTOOLCHAIN=go1.22.12"}, "go", "build", "-o", filepath.Join(dir, "fixture-bin"), "./fixture")
 	listenerDir := filepath.Join(dir, "listener")
@@ -113,6 +125,13 @@ require (
 		t.Fatal(e)
 	}
 	if e = os.WriteFile(filepath.Join(listenerDir, "listener_test.go"), source, 0600); e != nil {
+		t.Fatal(e)
+	}
+	source, e = os.ReadFile(filepath.Join("testdata", "launch_log_consumer_test.go"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(filepath.Join(listenerDir, "launch_log_test.go"), source, 0600); e != nil {
 		t.Fatal(e)
 	}
 	trust := testTrust(t, "fixture").files(t)

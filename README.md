@@ -76,12 +76,79 @@ return a nonnil handle when listening was requested, keep draining or safely
 detach output readers after stop, and disclose unavailable sources. Logging
 errors belong to the subscription; preserve admission outcomes and method errors.
 Do not automatically log leases, configuration, stdin, or environment values.
-Application output may itself contain secrets. Storage, retrieval, retention,
-consumer UI, and real Docker/Tart/provider capture are outside this contract.
+Application output may itself contain secrets. Real-provider capture/storage
+and consumer UI remain external. Retained retrieval has its own optional contract below.
 
 The [SDK listener documentation](plugin/README.md#launch-log-listeners) covers
 transport bounds and migration. Both SDK peers require baseline 3; there are no
 old-signature adapters or protocol downgrade paths.
+
+## Retrieve retained launch logs
+
+Providers can optionally implement `ProviderWithLaunchLogs`, which embeds
+`Provider` and adds `GetLaunchLog(context.Context, LaunchLogRequest)
+(LaunchLogResponse, error)`. Existing implementations need no changes. This exact
+method can later move into `Provider` after coordinated adoption.
+
+```go
+reader, ok := p.(provider.ProviderWithLaunchLogs)
+if !ok {
+    return provider.ErrLaunchLogUnsupported
+}
+page, err := reader.GetLaunchLog(ctx, provider.LaunchLogRequest{
+    LaunchID: launchID,
+    PageSize: 100, // zero also defaults to 100
+    PageToken: checkpoint, // empty starts at earliest retained record
+})
+if err != nil {
+    return err // discard page on any error
+}
+// Process page.Records, then save page.NextPageToken.
+// Drain HasMore; if caught up and !Finalized, poll later with a bounded delay.
+```
+
+Read setup, stdout, stderr, and disclosed combined output during preparation,
+execution, and after completion without registering a Submit listener. Providers
+should normally retain output at least 72 hours after completion, including after
+native compute cleanup, and preserve checkpoints across restarts while data is
+retained. Existing backend configuration can allow longer retention or documented
+exceptional loss. The API does not schedule deletion or promise an expiry date.
+
+[launch_log_read.go](launch_log_read.go) defines the complete contract. Reads use
+the existing authenticated provider scope; launch IDs and opaque tokens grant no
+access. Page sizes are bounded to 100 records, tokens to 16384 bytes, and each
+record to 4096 data bytes. Preserve raw binary bytes and timestamps without
+prefixes. Stable stored sequences order records across sources, independently of
+live listener sequences. Timestamps do not order pagination.
+
+Every success returns a nonempty checkpoint, even an empty active tail. Retrying
+a checkpoint or changing page size preserves its starting position; reads do not
+consume data. `HasMore` means backlog exists now. `Finalized` means capture will
+append nothing further; drain any remaining backlog. `Incomplete` discloses known
+capture loss or trimming across the whole log. These flags never establish job
+success, exit, or admission, and reads never submit or cancel work.
+
+`EstimatedTotalSizeBytes` is an optional nonnegative estimate of retained payload
+bytes across all sources and pages, including earlier pages. Nil means unknown;
+present zero estimates an empty log. It excludes metadata, prefixes, encoding,
+compression, and storage overhead, and does not predict future output. Estimates
+may lag, overstate or understate returned bytes, decrease, or become unknown,
+even after finalization. Prefer cheap metadata; return nil on independent
+estimate failure or int64 overflow. Use checkpoints and flags to page, never the
+estimate to determine completion, allocate exact buffers, or show exact progress.
+
+Use `errors.Is` for `ErrLaunchLogUnsupported`, `ErrLaunchLogNotFound`,
+`ErrLaunchLogCursor`, and `ErrLaunchLogInvalidRequest`. Unknown/deleted logs are
+not-found; invalid, mismatched or expired cursors fail explicitly. Whole-log
+not-found takes precedence over cursor validity. Never silently restart an expired
+checkpoint or treat a backend outage as an empty successful log. Partial trimming
+sets `Incomplete`. Cancellation preserves its context category.
+
+SDK Process and Connection handles expose this method, but the remote provider
+or older SDK may return unsupported. A wrapper type assertion alone does not
+prove remote support. [SDK retrieval details](plugin/README.md#retained-launch-log-retrieval)
+cover transport bounds and compatibility. Real-provider adoption and storage
+remain downstream work.
 
 ## Allocation and assignment
 

@@ -150,6 +150,9 @@ func (s *server) intercept(ctx context.Context, req any, info *grpc.UnaryServerI
 		limit = MaxConfigBytes + 65536
 	}
 	if m, ok := req.(proto.Message); ok && proto.Size(m) > limit {
+		if _, ok := req.(*wire.LaunchLogReadRequest); ok {
+			return nil, launchLogStatus(codes.ResourceExhausted, "message bound")
+		}
 		return nil, status.Error(codes.ResourceExhausted, "message bound")
 	}
 	if info.FullMethod == wire.Provider_Negotiate_FullMethodName || info.FullMethod == wire.Provider_Initialize_FullMethodName || info.FullMethod == wire.Provider_Control_FullMethodName {
@@ -172,12 +175,18 @@ func (s *server) intercept(ctx context.Context, req any, info *grpc.UnaryServerI
 	case s.permits <- struct{}{}:
 		defer func() { <-s.permits }()
 	default:
+		if info.FullMethod == wire.Provider_GetLaunchLog_FullMethodName {
+			return nil, launchLogStatus(codes.ResourceExhausted, "concurrency bound")
+		}
 		return nil, status.Error(codes.ResourceExhausted, "concurrency bound")
 	}
 	s.mu.Lock()
 	ready := s.provider != nil && !s.closing
 	s.mu.Unlock()
 	if !ready {
+		if info.FullMethod == wire.Provider_GetLaunchLog_FullMethodName {
+			return nil, launchLogStatus(codes.Unavailable, "not ready")
+		}
 		return nil, status.Error(codes.Unavailable, "not ready")
 	}
 	return s.boundedResponse(ctx, req, next, limit)
@@ -186,6 +195,9 @@ func (s *server) boundedResponse(ctx context.Context, req any, next grpc.UnaryHa
 	r, e := next(ctx, req)
 	if e == nil {
 		if m, ok := r.(proto.Message); ok && proto.Size(m) > limit {
+			if _, ok := req.(*wire.LaunchLogReadRequest); ok {
+				return nil, launchLogStatus(codes.ResourceExhausted, "message bound")
+			}
 			return nil, status.Error(codes.ResourceExhausted, "message bound")
 		}
 	}

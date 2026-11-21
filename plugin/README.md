@@ -531,3 +531,44 @@ before publishing the SDK. The build publication hook verifies Git publication;
 it does not tag this intermediate SDK against the older root dependency. Actual
 module release is separate from this API implementation. Real-provider capture
 and downstream adoption are also separate work.
+
+## Retained launch-log retrieval
+
+`Process` and `Connection` implement `api.ProviderWithLaunchLogs`. The optional
+unary `GetLaunchLog` uses the same connection, configured identity, readiness,
+call timeout, concurrency permits, generation fence, and message bounds as other
+business calls. It does not register a listener, use a Submit invocation, or
+retry/reconnect automatically. Canceling a read leaves accepted work and separate
+listeners alone. Retention is the native provider's responsibility.
+
+See the [root retrieval contract](../README.md#retrieve-retained-launch-logs) for
+paging, polling, finalization, gaps, 72-hour retention expectations, binary data,
+and size estimates. Both conversions preserve opaque checkpoint bytes,
+nanosecond timestamps, and estimate presence (unknown versus present zero) and
+copy returned data. Omitted estimates from otherwise compatible peers stay
+unknown. Negative estimates or malformed pages return `ErrProtocol` with no page.
+
+Unsupported native providers and older services without the RPC return
+`api.ErrLaunchLogUnsupported`. Other root retrieval sentinels and cancellation
+categories survive wrapping and transport through explicit method-error classes;
+backend failures remain errors, including empty-text errors. Error data is
+private to the authorized caller, never public health or automatic SDK logs.
+
+Requests default page size zero to 100 and reject invalid launch IDs, page sizes,
+or tokens before dispatch. Successful responses must fit the whole negotiated
+message envelope; otherwise return `ErrTooLarge` without trimming records or
+advancing a checkpoint. A smaller page may help; one 4096-byte record may require
+a larger configured message limit. Server concurrency failures use
+`ErrSaturated`, readiness uses `ErrUnavailable`, and session loss uses
+`ErrTransport`. Structured status details distinguish these failures without
+parsing backend or transport error text.
+
+This is additive within baseline 3: handshake, ALPN, required semantics, existing
+methods, and live observation stay compatible. A successful optional-interface
+assertion on an SDK wrapper does not prove remote support. `make launch-log-check`
+runs focused candidate retrieval checks and race cases. `make check` also covers
+frozen old-method fixtures, Go 1.22.12 consumers, both modules, vet, races,
+tidiness and reproducible generation. These are pre-merge fixtures, not proof of
+real-provider retention or a published SDK release. Publish the root contract
+before updating the SDK root pin and releasing it; candidate checks use temporary
+replacements only.

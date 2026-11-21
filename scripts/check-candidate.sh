@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 candidate_dir=$(mktemp -d)
 trap 'rm -rf "$candidate_dir"' EXIT
-cp go.mod provider.go launch_logs.go "$candidate_dir/"
+cp go.mod provider.go launch_logs.go launch_log_read.go "$candidate_dir/"
 cp ./*_test.go "$candidate_dir/"
 cp Makefile "$candidate_dir/"
 cp -R plugin "$candidate_dir/plugin"

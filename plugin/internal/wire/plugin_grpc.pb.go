@@ -25,6 +25,7 @@ const (
 	Provider_GetCapabilities_FullMethodName = "/pulse.provider.plugin.v3.Provider/GetCapabilities"
 	Provider_Submit_FullMethodName          = "/pulse.provider.plugin.v3.Provider/Submit"
 	Provider_Observe_FullMethodName         = "/pulse.provider.plugin.v3.Provider/Observe"
+	Provider_GetLaunchLog_FullMethodName    = "/pulse.provider.plugin.v3.Provider/GetLaunchLog"
 	Provider_List_FullMethodName            = "/pulse.provider.plugin.v3.Provider/List"
 )
 
@@ -38,6 +39,7 @@ type ProviderClient interface {
 	GetCapabilities(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*CapabilitiesResponse, error)
 	Submit(ctx context.Context, in *SubmitRequest, opts ...grpc.CallOption) (*SubmitResponse, error)
 	Observe(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ObserveControl, ObserveEvent], error)
+	GetLaunchLog(ctx context.Context, in *LaunchLogReadRequest, opts ...grpc.CallOption) (*LaunchLogReadResponse, error)
 	List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error)
 }
 
@@ -112,6 +114,16 @@ func (c *providerClient) Observe(ctx context.Context, opts ...grpc.CallOption) (
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Provider_ObserveClient = grpc.BidiStreamingClient[ObserveControl, ObserveEvent]
 
+func (c *providerClient) GetLaunchLog(ctx context.Context, in *LaunchLogReadRequest, opts ...grpc.CallOption) (*LaunchLogReadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LaunchLogReadResponse)
+	err := c.cc.Invoke(ctx, Provider_GetLaunchLog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *providerClient) List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListResponse)
@@ -132,6 +144,7 @@ type ProviderServer interface {
 	GetCapabilities(context.Context, *Empty) (*CapabilitiesResponse, error)
 	Submit(context.Context, *SubmitRequest) (*SubmitResponse, error)
 	Observe(grpc.BidiStreamingServer[ObserveControl, ObserveEvent]) error
+	GetLaunchLog(context.Context, *LaunchLogReadRequest) (*LaunchLogReadResponse, error)
 	List(context.Context, *ListRequest) (*ListResponse, error)
 	mustEmbedUnimplementedProviderServer()
 }
@@ -160,6 +173,9 @@ func (UnimplementedProviderServer) Submit(context.Context, *SubmitRequest) (*Sub
 }
 func (UnimplementedProviderServer) Observe(grpc.BidiStreamingServer[ObserveControl, ObserveEvent]) error {
 	return status.Errorf(codes.Unimplemented, "method Observe not implemented")
+}
+func (UnimplementedProviderServer) GetLaunchLog(context.Context, *LaunchLogReadRequest) (*LaunchLogReadResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetLaunchLog not implemented")
 }
 func (UnimplementedProviderServer) List(context.Context, *ListRequest) (*ListResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method List not implemented")
@@ -282,6 +298,24 @@ func _Provider_Observe_Handler(srv interface{}, stream grpc.ServerStream) error 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Provider_ObserveServer = grpc.BidiStreamingServer[ObserveControl, ObserveEvent]
 
+func _Provider_GetLaunchLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LaunchLogReadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProviderServer).GetLaunchLog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Provider_GetLaunchLog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProviderServer).GetLaunchLog(ctx, req.(*LaunchLogReadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Provider_List_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListRequest)
 	if err := dec(in); err != nil {
@@ -326,6 +360,10 @@ var Provider_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Submit",
 			Handler:    _Provider_Submit_Handler,
+		},
+		{
+			MethodName: "GetLaunchLog",
+			Handler:    _Provider_GetLaunchLog_Handler,
 		},
 		{
 			MethodName: "List",
