@@ -168,10 +168,14 @@ func (c *Collector) accept() {
 		}
 		c.sockets[socket] = struct{}{}
 		c.mu.Unlock()
-		go c.admit(socket)
+		go func() {
+			if peer := c.admit(socket); peer != nil {
+				peer.monitor()
+			}
+		}()
 	}
 }
-func (c *Collector) admit(socket *sessionSocket) {
+func (c *Collector) admit(socket *sessionSocket) (ready *Connection) {
 	defer func() { <-c.pending }()
 	// This timer closes transport even when caller-owned authorization ignores ctx.
 	ctx, cancel := context.WithTimeout(c.ctx, c.opts.StartupTimeout)
@@ -296,7 +300,7 @@ func (c *Collector) admit(socket *sessionSocket) {
 	c.mu.Unlock()
 	handed = true
 	success = true
-	go p.monitor()
+	return p
 }
 func (c *Collector) stop(cause error) {
 	c.stopOnce.Do(func() {

@@ -61,16 +61,8 @@ func (p *Connection) Health() Health {
 func (p *Connection) dispose(ctx context.Context) error {
 	p.closeOnce.Do(func() {
 		go func() {
-			if p.g.rpc != nil {
-				// Leave part of the shared budget for transport disposal.
-				deadline, _ := ctx.Deadline()
-				grace := time.Until(deadline) * 4 / 5
-				c, cc := context.WithTimeout(ctx, grace)
-				_, e := p.g.rpc.Control(c, &wire.ControlRequest{Shutdown: true})
-				cc()
-				if e != nil {
-					p.closeErr = ErrCleanup
-				}
+			if p.shutdown(ctx) != nil {
+				p.closeErr = ErrCleanup
 			}
 			if p.g.conn != nil {
 				_ = p.g.conn.Close()
@@ -90,6 +82,29 @@ func (p *Connection) dispose(ctx context.Context) error {
 		return ErrCleanup
 	}
 }
+
+// shutdown checks the generation's one-shot socket before dispatch. Transport
+// loss reported by the RPC itself cannot tell us whether cleanup ran.
+func (p *Connection) shutdown(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if p.g.rpc == nil {
+		return nil
+	}
+	select {
+	case <-p.socket.done:
+		return ctx.Err()
+	default:
+	}
+	deadline, _ := ctx.Deadline()
+	grace := time.Until(deadline) * 4 / 5
+	shutdownCtx, cancel := context.WithTimeout(ctx, grace)
+	defer cancel()
+	_, err := p.g.rpc.Control(shutdownCtx, &wire.ControlRequest{Shutdown: true})
+	return err
+}
+
 func (p *Connection) Close() error {
 	p.retire(ProviderReasonAdministrativeClose)
 	ctx, cancel := context.WithTimeout(context.Background(), p.collector.opts.ShutdownTimeout)

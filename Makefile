@@ -1,4 +1,4 @@
-.PHONY: check check-modules reverse-auth-check reverse-auth-check-modules generate release-check
+.PHONY: check check-modules reverse-auth-check reverse-auth-check-modules reverse-shutdown-check generate release-check
 check:
 	scripts/check-candidate.sh
 
@@ -20,6 +20,11 @@ reverse-auth-check:
 reverse-auth-check-modules:
 	cd plugin && GOWORK=off go test ./... -run 'Test(LogTransports|Reverse(Key|MutualKey|Mode)|Host(Key|InvalidKey)|Provider(Key|InvalidKey))' -count=1
 	cd plugin && GOWORK=off go test -race . -run '^TestLogTransportsLossDuringAdmissionDoesNotReplay$$' -count=10
+
+reverse_shutdown_tests = ^TestCollectorShutdown(AlreadyDisconnected|CleanupCallbackError|CleanupTimeoutTransportLoss)$$
+reverse-shutdown-check:
+	cd plugin && GOWORK=off go test . -run '$(reverse_shutdown_tests)' -count=10
+	cd plugin && GOWORK=off go test -race . -run '$(reverse_shutdown_tests)' -count=10
 
 generate:
 	@set -eu; before=$$(mktemp); after=$$(mktemp); trap 'rm -f "$$before" "$$after"' EXIT; \

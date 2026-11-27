@@ -1,7 +1,7 @@
 github.com/bufbuild/protocompile v0.4.0 h1:LbFKd2XowZvQ/kajzguUp2DC9UEIQhIq77fZZlaQsNA=
 github.com/bufbuild/protocompile v0.4.0/go.mod h1:3v93+mbWn/v3xzN+31nwkJfrEpAUwp+BagBSZWx+TP8=
-github.com/colony-2/pulse-provider-api v0.0.0-20261105011626-401f11e595a8 h1:pxBcBhAe/+SuTorfX6L8ia4k/lYx6bqF+n5jYRcyo2U=
-github.com/colony-2/pulse-provider-api v0.0.0-20261105011626-401f11e595a8/go.mod h1:k+Xog7z+dE1wxvl9fN4rfsptevZ5ANIH37j0xKZ8YJo=
+github.com/colony-2/pulse-provider-api v0.0.0-20261121205737-bd1a5c559150 h1:2GXzv4MwSZ+vpahbr0YKDrgqWFJnL6mgf0z0VDZ+eXo=
+github.com/colony-2/pulse-provider-api v0.0.0-20261121205737-bd1a5c559150/go.mod h1:k+Xog7z+dE1wxvl9fN4rfsptevZ5ANIH37j0xKZ8YJo=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

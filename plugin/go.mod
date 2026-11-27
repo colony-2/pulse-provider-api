@@ -3,7 +3,7 @@ module github.com/colony-2/pulse-provider-api/plugin
 go 1.22
 
 require (
-	github.com/colony-2/pulse-provider-api v0.0.0-20261105011626-401f11e595a8
+	github.com/colony-2/pulse-provider-api v0.0.0-20261121205737-bd1a5c559150
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/go-plugin v1.6.2
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20240814211410-ddb44dafa142
