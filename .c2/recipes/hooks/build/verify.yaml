@@ -1,6 +1,6 @@
 schema_version: 2
 id: provider-plugin-verify
-version: 0.8.0
+version: 0.9.0
 inputs:
   api_version: ${{ inputs.api_version }}
   base: ${{ inputs.base }}
@@ -33,14 +33,23 @@ input_schema:
     default_value: {}
 outputs:
   api_version: c2.build-hook/v1
-  status: '${{ sequence.checks.outputs.exit_code == 0 ? "passed" : "failed" }}'
-  summary: '${{ sequence.checks.outputs.exit_code == 0 ? "Optional retained-log retrieval, polling, size estimates, typed failures, legacy compatibility, both candidate modules, mutual-key TLS/HTTP authentication and bounded key sources, partial coverage metadata bounds, remote listener capacity categories, admission independence, all log transports, repeated admission-loss race checks, callback bounds, reverse shutdown regressions, Go 1.22 consumers, vet, race, tidiness and reproducible generation passed." : "Required provider/plugin acceptance failed; inspect error/plugin-checks.log." }}'
+  status: '${{ sequence.checks.outputs.exit_code == 0 && sequence.shutdown_arm64.outputs.exit_code == 0 ? "passed" : "failed" }}'
+  summary: '${{ sequence.checks.outputs.exit_code == 0 && sequence.shutdown_arm64.outputs.exit_code == 0 ? "Provider/plugin checks and the native Linux ARM64 reverse shutdown matrix passed." : "Required provider/plugin acceptance failed; inspect error/plugin-checks.log and error/shutdown-arm64/summary.log." }}'
   artifact_refs:
     error/plugin-checks.log: ${{ sequence.checks.artifacts['error/plugin-checks.log'] }}
+    error/shutdown-arm64/environment.log: ${{ sequence.shutdown_arm64.artifacts['error/shutdown-arm64/environment.log'] }}
+    error/shutdown-arm64/summary.log: ${{ sequence.shutdown_arm64.artifacts['error/shutdown-arm64/summary.log'] }}
+    error/shutdown-arm64/baseline-plain.log: ${{ sequence.shutdown_arm64.artifacts['error/shutdown-arm64/baseline-plain.log'] }}
+    error/shutdown-arm64/baseline-race.log: ${{ sequence.shutdown_arm64.artifacts['error/shutdown-arm64/baseline-race.log'] }}
+    error/shutdown-arm64/candidate-plain.log: ${{ sequence.shutdown_arm64.artifacts['error/shutdown-arm64/candidate-plain.log'] }}
+    error/shutdown-arm64/candidate-race.log: ${{ sequence.shutdown_arm64.artifacts['error/shutdown-arm64/candidate-race.log'] }}
 sequence:
   - id: checks
     op: command_execution
+    execution_needs:
+      base: 'ubuntu*amd64'
     inputs:
+      continue_on_error: true
       env:
         OUTBOX: ${{ context.environment.op.outbox }}
       run: |
@@ -62,3 +71,17 @@ sequence:
           make reverse-shutdown-check
           make check
         ) > "$OUTBOX/error/plugin-checks.log" 2>&1
+  - id: shutdown_arm64
+    op: command_execution
+    execution_needs:
+      base: 'ubuntu*arm64'
+    inputs:
+      continue_on_error: true
+      env:
+        WORKTREE: ${{ context.environment.op.worktree_path }}
+        OUTBOX: ${{ context.environment.op.outbox }}
+      run: |
+        set -eu
+        matrix_output="$OUTBOX/error/shutdown-arm64"
+        trap 'status=$?; if [ "$status" -ne 0 ] && [ -f "$matrix_output/summary.log" ]; then cat "$matrix_output/summary.log" >&2; fi; exit "$status"' EXIT
+        sh "$WORKTREE/scripts/run-shutdown-matrix.sh" "$WORKTREE" "$matrix_output"

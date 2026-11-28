@@ -265,8 +265,8 @@ func (c *Collector) admit(socket *sessionSocket) (ready *Connection) {
 	if writeAdmission(tc, 0, id) != nil {
 		return
 	}
-	adopted := newSessionSocket(tc)
-	conn, e := adoptSocket(adopted, g.limit, c.opts.MaxMetadataBytes)
+	p.transport = &reverseClientSocket{Conn: tc}
+	conn, e := adoptSocket(p.transport, g.limit, c.opts.MaxMetadataBytes)
 	if e != nil {
 		return
 	}

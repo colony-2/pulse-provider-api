@@ -16,6 +16,7 @@ type Connection struct {
 	collector *Collector
 	id        string
 	g         *generation
+	transport *reverseClientSocket
 	socket    *sessionSocket
 	closeOnce sync.Once
 	done      chan struct{}
@@ -83,8 +84,8 @@ func (p *Connection) dispose(ctx context.Context) error {
 	}
 }
 
-// shutdown checks the generation's one-shot socket before dispatch. Transport
-// loss reported by the RPC itself cannot tell us whether cleanup ran.
+// shutdown only checks transport evidence before dispatch. A write already in
+// progress may have reached cleanup by the time the transport begins closing.
 func (p *Connection) shutdown(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -96,6 +97,9 @@ func (p *Connection) shutdown(ctx context.Context) error {
 	case <-p.socket.done:
 		return ctx.Err()
 	default:
+	}
+	if p.transport != nil && p.transport.closing.Load() {
+		return ctx.Err()
 	}
 	deadline, _ := ctx.Deadline()
 	grace := time.Until(deadline) * 4 / 5

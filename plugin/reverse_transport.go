@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 
@@ -190,7 +191,27 @@ func (l *socketListener) Close() error {
 	return nil
 }
 
-func adoptSocket(c *sessionSocket, limit, metadata int) (*grpc.ClientConn, error) {
+// reverseClientSocket makes the one-shot gRPC transport unwritable before
+// closing the underlying socket, which can take longer (for example, with TLS).
+// Writes already in progress can still reach the worker.
+type reverseClientSocket struct {
+	net.Conn
+	closing atomic.Bool
+}
+
+func (socket *reverseClientSocket) Close() error {
+	socket.closing.Store(true)
+	return socket.Conn.Close()
+}
+
+func (socket *reverseClientSocket) Write(data []byte) (int, error) {
+	if socket.closing.Load() {
+		return 0, net.ErrClosed
+	}
+	return socket.Conn.Write(data)
+}
+
+func adoptSocket(c net.Conn, limit, metadata int) (*grpc.ClientConn, error) {
 	var mu sync.Mutex
 	used := false
 	dial := func(context.Context, string) (net.Conn, error) {
