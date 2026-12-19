@@ -1,9 +1,10 @@
 # Provider plugin SDK
 
 `github.com/colony-2/pulse-provider-api/plugin` is an optional, independently
-versioned nested module. The root API remains Go 1.22 with only standard-library
-dependencies. This module also declares Go 1.22 and pins the published root API
-`v0.0.0-20261105011626-401f11e595a8`. It imports no Pulse implementation code.
+versioned nested module. This module still declares Go 1.22 and pins an earlier
+published root API. Candidate checks use Go 1.26.1 to build with the current
+root contract, which adds shared package advice. The SDK does not yet forward
+that advice. It imports no Pulse implementation code.
 
 A provider command calls `Serve(factory, options)` and handles its returned error.
 A host calls `Start(ctx, options)`, uses the returned `*Process` directly as
@@ -385,7 +386,7 @@ loader itself cannot cancel an arbitrary reader; `LoadMutualKeyInput` handles an
 explicitly owned deadline-capable file and clears its deadline afterward.
 
 The standard-library `scripts/reverse-consumer.go` helper generates temporary
-trust and runs the copied commands under Go 1.22.12. It requires the legacy mTLS
+trust and runs the copied candidate commands under Go 1.26.1. It requires the legacy mTLS
 two-provider join/departure and ordered callback scenario, plus separate alpha
 and beta key scenarios on TLS and plaintext using both sources. Child output is
 captured and checked for accidental key disclosure. `TestIndependentConsumersAndExamples`
@@ -444,7 +445,7 @@ From the repository root, `make check` explicitly tests/vets both modules, runs
 hosting race checks, checks nested tidiness and reproduces generated bindings.
 `make generate` requires protoc 36.2 and uses pinned protoc-gen-go v1.35.2 and
 protoc-gen-go-grpc v1.5.1 in a temporary directory. It fails if generated content
-changes. Consumer tests compile both candidate modules with Go 1.22.12 and build/run
+changes. Consumer tests compile both candidate modules with Go 1.26.1 and build/run
 copied local and reverse author/host commands in an isolated module with temporary
 candidate replacements. The reverse pair exercises invocation snapshots and callbacks
 as alpha and beta join and leave. No replacement is committed to either module.
@@ -522,7 +523,7 @@ private observations remain outside public health.
 Run `make check` at the repository root to validate both unpublished modules in
 an isolated candidate tree. It temporarily replaces the SDK's root dependency
 there, runs tests/vet/races/tidiness and pinned wire generation, and checks Go
-1.22.12 independent consumers against both candidates. No replacement is
+1.26.1 independent consumers against both candidates. No replacement is
 committed. These checks do not claim that a published SDK resolves this API.
 
 Release the root contract first. Once its commit is published, pin plugin/go.mod
@@ -567,7 +568,7 @@ This is additive within baseline 3: handshake, ALPN, required semantics, existin
 methods, and live observation stay compatible. A successful optional-interface
 assertion on an SDK wrapper does not prove remote support. `make launch-log-check`
 runs focused candidate retrieval checks and race cases. `make check` also covers
-frozen old-method fixtures, Go 1.22.12 consumers, both modules, vet, races,
+frozen old-method fixtures, Go 1.26.1 consumers, both modules, vet, races,
 tidiness and reproducible generation. These are pre-merge fixtures, not proof of
 real-provider retention or a published SDK release. Publish the root contract
 before updating the SDK root pin and releasing it; candidate checks use temporary

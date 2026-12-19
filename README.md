@@ -1,6 +1,6 @@
 # Pulse provider API
 
-A small, standard-library-only Go contract for implementing Pulse c2j execution
+A small Go contract for implementing Pulse c2j execution
 providers in independent repositories. Pulse and external providers consume this
 module. The required `Submit` operation includes optional launch-log listeners. All
 implementations and callers must migrate its arguments and return values.
@@ -19,8 +19,9 @@ type Provider interface {
 }
 ```
 
-The module has one package (`provider`) and no external module dependencies.
-It imports only standard-library packages. Go 1.22 is the minimum. JSON/YAML struct tags are passive metadata and require no codec dependency.
+The root module has one package (`provider`) and requires Go 1.26.1. It uses
+the shared `github.com/colony-2/c2j-packages` types for package advice; it does
+not import package preparation or plugin transport code.
 
 ## Observe launch logs
 
@@ -248,6 +249,9 @@ contains `JobRef` and `LaunchID` for correlation, and no lease field.
 - Honor resource minima, the base selector, capability requirements, and deadlines.
   Decline unsupported constraints before side effects. The complete assignment
   is immutable and reused unchanged on fallback.
+- `Launch.Packages` is optional advice for the selected execution base. Providers
+  may ignore it. It is neither a launch requirement nor authority to prepare
+  packages. A nil pointer omits `packages` from launch JSON.
 - `List` is required and read-only. Return only managed active compute in the
   provider's scope, with opaque pagination. A failed read returns an error;
   an empty successful list does not resolve an uncertain submission.
@@ -364,8 +368,8 @@ The independently versioned nested module
 [`github.com/colony-2/pulse-provider-api/plugin`](plugin/README.md) provides `Serve`,
 `Start`, a ready `provider.Provider` process handle, correlated submission
 observations and configurable process supervision. It imports no Pulse code.
-Importing only this root API retains Go 1.22 and standard-library-only dependencies;
-transport dependencies belong to the nested module. The root provider interface
+Importing only this root API requires Go 1.26.1 and does not pull in the nested
+module or its transport dependencies. The root provider interface
 is unchanged. Use `make check` to explicitly verify both modules, since root Go
 commands do not recurse into a nested module. SDK releases use `plugin/`-prefixed
 tags and require independent published resolution before being reported released.

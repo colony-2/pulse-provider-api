@@ -18,7 +18,8 @@ import (
 )
 
 func TestEveryAPIFieldAndExactRoundTrip(t *testing.T) {
-	// Inventory both the pinned module's compiled API and the repository root AST.
+	// Inventory the compiled API (published pin or candidate replacement) and
+	// the repository root AST. Packages is not part of the current SDK wire.
 	inventory := map[string][]string{
 		"Capabilities": {"Bases", "BasesComplete"}, "BaseCapabilities": {"Name", "Capabilities"}, "Allocation": {"CPUMillis", "MemoryBytes", "ScratchBytes", "Base", "Capabilities"}, "JobRef": {"JobDB", "InstanceID", "TenantID", "JobID"}, "Launch": {"LaunchID", "Allocation", "Job", "Lease", "TimeoutSeconds", "StartBefore"}, "Submission": {"LaunchID", "Status", "Reason"}, "ListRequest": {"PageSize", "PageToken", "LaunchID"}, "ListResponse": {"Items", "NextPageToken"}, "Instance": {"ID", "LaunchID", "State", "Job", "Refs", "CreatedAt", "StartedAt"},
 	}
@@ -39,10 +40,15 @@ func TestEveryAPIFieldAndExactRoundTrip(t *testing.T) {
 		for i := 0; i < typ.NumField(); i++ {
 			fields = append(fields, typ.Field(i).Name)
 		}
-		if !reflect.DeepEqual(fields, inventory[typ.Name()]) {
+		want := inventory[typ.Name()]
+		if typ.Name() == "Launch" && reflect.DeepEqual(fields, append(want, "Packages")) {
+			continue
+		}
+		if !reflect.DeepEqual(fields, want) {
 			t.Fatalf("pinned API mapping changed: %s %v", typ.Name(), fields)
 		}
 	}
+	inventory["Launch"] = append(inventory["Launch"], "Packages")
 	for _, file := range []string{"../provider.go", "../launch_logs.go", "../launch_log_read.go"} {
 		root, e := parser.ParseFile(token.NewFileSet(), file, nil, 0)
 		if e != nil {

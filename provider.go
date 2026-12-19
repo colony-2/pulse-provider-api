@@ -7,6 +7,8 @@ package provider
 import (
 	"context"
 	"time"
+
+	"github.com/colony-2/c2j-packages"
 )
 
 const (
@@ -153,8 +155,8 @@ func (l Lease) GoString() string { return l.String() }
 
 // Launch assigns one c2j execution attempt, not a job's lifetime. LaunchID is
 // 1..128 characters from [A-Za-z0-9._-]. The complete assignment is immutable
-// and reused unchanged on fallback. Honor all constraints or decline before
-// side effects. Make one native launch attempt; never retry an ambiguous start.
+// and reused unchanged on fallback. Honor all launch requirements or decline
+// before side effects. Make one native launch attempt; never retry an ambiguous start.
 // Durable journals, replay support, and terminal history are not required.
 type Launch struct {
 	LaunchID string `json:"launch_id"`
@@ -171,6 +173,9 @@ type Launch struct {
 	// Decline unsupported constraints before side effects. Provider-owned runner
 	// queues require this deadline; ordinary native scheduling delays do not.
 	StartBefore *time.Time `json:"start_before,omitempty"`
+	// Packages is optional advice for the selected execution base. Providers may
+	// ignore it. It is neither a launch requirement nor authority to prepare packages.
+	Packages *packages.Block `json:"packages,omitempty"`
 }
 
 // Instance describes provider-owned active compute, not executor/job status.
