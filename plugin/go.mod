@@ -1,9 +1,10 @@
 module github.com/colony-2/pulse-provider-api/plugin
 
-go 1.22
+go 1.26.1
 
 require (
-	github.com/colony-2/pulse-provider-api v0.0.0-20261121205737-bd1a5c559150
+	github.com/colony-2/c2j-packages v0.0.0-20261218065844-8010feb97d4c
+	github.com/colony-2/pulse-provider-api v0.0.0-20261219041121-53336f6feed7
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/go-plugin v1.6.2
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20240814211410-ddb44dafa142
@@ -20,6 +21,6 @@ require (
 	github.com/mattn/go-isatty v0.0.17 // indirect
 	github.com/oklog/run v1.0.0 // indirect
 	golang.org/x/net v0.28.0 // indirect
-	golang.org/x/sys v0.24.0 // indirect
+	golang.org/x/sys v0.42.0 // indirect
 	golang.org/x/text v0.17.0 // indirect
 )

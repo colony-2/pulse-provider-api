@@ -80,6 +80,7 @@ sequence:
       env:
         WORKTREE: ${{ context.environment.op.worktree_path }}
         OUTBOX: ${{ context.environment.op.outbox }}
+        GOTOOLCHAIN: go1.26.1
       run: |
         set -eu
         matrix_output="$OUTBOX/error/shutdown-arm64"

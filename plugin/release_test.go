@@ -180,9 +180,7 @@ func TestReleaseScriptRejectsUnsupportedBranchRefs(t *testing.T) {
 	}
 }
 
-// Exercise the actual release-check sequence with fake Go commands. The failure
-// originates specifically in the reverse consumer, after both local builds run.
-func TestReleaseCheckRejectsReverseConsumerFailure(t *testing.T) {
+func TestReleaseCheckGuards(t *testing.T) {
 	dir := t.TempDir()
 	sdk := filepath.Join(dir, "plugin")
 	for _, name := range []string{"scripts", "examples/provider", "examples/host", "examples/reverse-host", "examples/reverse-provider"} {
@@ -199,15 +197,32 @@ func TestReleaseCheckRejectsReverseConsumerFailure(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
+	const rootPin = "v0.0.0-20261219041121-53336f6feed7"
+	metadata := "module github.com/colony-2/pulse-provider-api/plugin\n\ngo 1.26.1\n\nrequire (\n\tgithub.com/colony-2/pulse-provider-api " + rootPin + "\n)\n"
+	if err := os.WriteFile(filepath.Join(sdk, "go.mod"), []byte(metadata), 0600); err != nil {
+		t.Fatal(err)
+	}
 	fakeGo := `#!/bin/sh
 set -eu
+test "$GOWORK" = off
+test "$GOTOOLCHAIN" = go1.26.1
+test "$GOMODCACHE" = "$(dirname "$PWD")/modcache"
+test -d "$GOMODCACHE"
+test "$(basename "$PWD")" = consumer
+test "$(awk '$1 == "go" {print $2}' go.mod)" = 1.26.1
 printf '%s\n' "$*" >> "$RELEASE_COMMANDS"
 case "$1" in
  get) exit 0;;
  mod) exit 0;;
- list) exit 0;;
+ list)
+   case "$*" in
+     *'{{if .Replace}}'*) if [ "$TEST_CASE" = replacement ]; then echo fake/replaced; fi;;
+     *'{{.Version}}'*'/plugin') if [ "$TEST_CASE" = sdk-version ]; then echo v0.2.1; else echo v0.2.0; fi;;
+     *'{{.Version}}'*) if [ "$TEST_CASE" = root-version ]; then echo v0.1.0; else echo "$ROOT_PIN"; fi;;
+   esac
+   exit 0;;
  build) printf '#!/bin/sh\nexit 0\n' > "$3"; chmod +x "$3"; exit 0;;
- run) echo 'reverse consumer failed' >&2; exit 19;;
+ run) if [ "$TEST_CASE" = reverse-failure ]; then echo 'reverse consumer failed' >&2; exit 19; fi; exit 0;;
 esac
 exit 20
 `
@@ -218,20 +233,33 @@ exit 20
 	if e := os.WriteFile(filepath.Join(bin, "go"), []byte(fakeGo), 0700); e != nil {
 		t.Fatal(e)
 	}
-	commands := filepath.Join(dir, "commands")
-	cmd := exec.Command("sh", filepath.Join(sdk, "scripts/check-release.sh"), "v0.2.0")
-	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "RELEASE_COMMANDS="+commands)
-	out, e := cmd.CombinedOutput()
-	if e == nil || !strings.Contains(string(out), "reverse consumer failed") {
-		t.Fatal(e, string(out))
-	}
-	log, e := os.ReadFile(commands)
-	if e != nil {
-		t.Fatal(e)
-	}
-	for _, expected := range []string{"build -o author-bin ./author", "build -o host-bin ./host", "build -o reverse-host-bin ./reverse-host", "build -o reverse-provider-bin ./reverse-provider", "run reverse-consumer.go"} {
-		if !strings.Contains(string(log), expected) {
-			t.Fatal("missing release step", expected, string(log))
-		}
+	for _, test := range []struct{ name, failure string }{
+		{"success", ""}, {"replacement", "replacement found"}, {"sdk-version", "SDK version: selected v0.2.1"},
+		{"root-version", "root version: selected v0.1.0"}, {"reverse-failure", "reverse consumer failed"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			commands := filepath.Join(t.TempDir(), "commands")
+			cmd := exec.Command("sh", filepath.Join(sdk, "scripts/check-release.sh"), "v0.2.0")
+			cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "RELEASE_COMMANDS="+commands, "TEST_CASE="+test.name, "ROOT_PIN="+rootPin)
+			out, err := cmd.CombinedOutput()
+			if (err != nil) != (test.failure != "") || !strings.Contains(string(out), test.failure) {
+				t.Fatal(err, string(out))
+			}
+			log, err := os.ReadFile(commands)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.name != "success" && test.name != "reverse-failure" {
+				if strings.Contains(string(log), "build ") {
+					t.Fatal("version guard ran consumer builds", string(log))
+				}
+				return
+			}
+			for _, expected := range []string{"build -o author-bin ./author", "build -o host-bin ./host", "build -o reverse-host-bin ./reverse-host", "build -o reverse-provider-bin ./reverse-provider", "run reverse-consumer.go"} {
+				if !strings.Contains(string(log), expected) {
+					t.Fatal("missing release step", expected, string(log))
+				}
+			}
+		})
 	}
 }

@@ -9,9 +9,8 @@ cp go.mod go.sum ./*.go "$candidate_dir/"
 cp Makefile "$candidate_dir/"
 cp -R plugin "$candidate_dir/plugin"
 cd "$candidate_dir/plugin"
-# First check the committed dependency metadata without a replacement. The
-# subsequent candidate-only replacement raises the minimum Go version and
-# changes the module graph. Tidy only the scratch SDK against that root.
+# First check the committed dependency metadata without a replacement. Then
+# test both candidate modules together using a replacement only in scratch.
 go mod tidy -diff
 go mod edit -replace="github.com/colony-2/pulse-provider-api=$candidate_dir"
 go mod tidy -go=1.26.1

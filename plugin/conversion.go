@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"time"
 
+	packages "github.com/colony-2/c2j-packages"
 	api "github.com/colony-2/pulse-provider-api"
 	"github.com/colony-2/pulse-provider-api/plugin/internal/wire"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -65,7 +66,11 @@ func fromLaunch(l *wire.Launch) (api.Launch, error) {
 		return api.Launch{}, err
 	}
 	a := l.Allocation
-	return api.Launch{LaunchID: string(l.LaunchId), Allocation: api.Allocation{CPUMillis: a.CpuMillis, MemoryBytes: a.MemoryBytes, ScratchBytes: a.ScratchBytes, Base: string(a.Base), Capabilities: stringsBytes(a.Capabilities)}, Job: fromJob(l.Job), Lease: api.Lease(l.Lease), TimeoutSeconds: l.TimeoutSeconds, StartBefore: t}, nil
+	launch := api.Launch{LaunchID: string(l.LaunchId), Allocation: api.Allocation{CPUMillis: a.CpuMillis, MemoryBytes: a.MemoryBytes, ScratchBytes: a.ScratchBytes, Base: string(a.Base), Capabilities: stringsBytes(a.Capabilities)}, Job: fromJob(l.Job), Lease: api.Lease(l.Lease), TimeoutSeconds: l.TimeoutSeconds, StartBefore: t}
+	if len(l.Packages) != 0 {
+		launch.Packages = packages.DecodeAdvice(l.Packages)
+	}
+	return launch, nil
 }
 func toSub(s api.Submission) *wire.Submission {
 	return &wire.Submission{LaunchId: []byte(s.LaunchID), Status: []byte(s.Status), Reason: []byte(s.Reason)}

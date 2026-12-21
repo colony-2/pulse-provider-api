@@ -509,14 +509,19 @@ func TestReverseKeyAdmissionCapacity(t *testing.T) {
 			for _, kind := range []string{"generation", "stopped"} {
 				c2 := testCollector(t, collectorOptions(tr))
 				peer := dialKeyPeer(t, c2, tr)
-				eventually(t, func() bool { return len(c2.pending) == 1 })
-				c2.mu.Lock()
-				if kind == "generation" {
-					c2.generation = math.MaxUint64
-				} else {
-					c2.stopped = true
-				}
-				c2.mu.Unlock()
+				eventually(t, func() bool {
+					c2.mu.Lock()
+					defer c2.mu.Unlock()
+					if len(c2.sockets) != 1 {
+						return false
+					}
+					if kind == "generation" {
+						c2.generation = math.MaxUint64
+					} else {
+						c2.stopped = true
+					}
+					return true
+				})
 				_ = writeKeyRequest(peer, "alpha", testMutualKey("alpha"))
 				var reply [7]byte
 				if _, e := io.ReadFull(peer, reply[:]); e != nil {

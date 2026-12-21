@@ -148,11 +148,12 @@ func (p *sessionCaller) SubmitDetailed(ctx context.Context, ls []api.Launch, opt
 	if sub != nil {
 		p.armLogs(c, g, req, sub, ls)
 	}
+	fitPackageAdvice(req, ls, g.limit)
 	if e = p.beforeDispatch(c, g, req); e != nil {
 		notStarted()
 		return nonStart(ls, api.Unavailable, safeError(ErrUnavailable, e)), o, handle, e
 	}
-	// The sole possible-dispatch boundary. Logging never causes a retry.
+	// The sole possible-dispatch boundary. Neither logging nor advice causes a retry.
 	r, e := g.rpc.Submit(c, req, callOptions(g)...)
 	if e != nil {
 		return nonStart(ls, api.Unknown, ErrTransport), o, handle, callError(c, e)

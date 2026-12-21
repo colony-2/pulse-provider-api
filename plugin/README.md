@@ -1,10 +1,8 @@
 # Provider plugin SDK
 
 `github.com/colony-2/pulse-provider-api/plugin` is an optional, independently
-versioned nested module. This module still declares Go 1.22 and pins an earlier
-published root API. Candidate checks use Go 1.26.1 to build with the current
-root contract, which adds shared package advice. The SDK does not yet forward
-that advice. It imports no Pulse implementation code.
+versioned nested module. It requires Go 1.26.1 and pins the published root API
+at `v0.0.0-20261219041121-53336f6feed7`. It imports no Pulse implementation code.
 
 A provider command calls `Serve(factory, options)` and handles its returned error.
 A host calls `Start(ctx, options)`, uses the returned `*Process` directly as
@@ -526,12 +524,31 @@ there, runs tests/vet/races/tidiness and pinned wire generation, and checks Go
 1.26.1 independent consumers against both candidates. No replacement is
 committed. These checks do not claim that a published SDK resolves this API.
 
-Release the root contract first. Once its commit is published, pin plugin/go.mod
-to that root revision, choose the next SDK version, and run the release checks
-before publishing the SDK. The build publication hook verifies Git publication;
-it does not tag this intermediate SDK against the older root dependency. Actual
-module release is separate from this API implementation. Real-provider capture
-and downstream adoption are also separate work.
+Git publication of the SDK change does not create a Go module tag. Release
+requires a separate approval of the published SDK commit, tag, and root pin.
+Before creating the tag, the release operator must verify that the published
+branch points to the approved commit and the tag is either unclaimed or already
+points to that exact commit. After release, `make release-check VERSION=<version>`
+uses a fresh module cache to verify both pins and run independent process and
+reverse consumers. Do not adopt the release downstream until this check passes.
+
+## Package advice on Submit
+
+`api.Launch.Packages` is optional advice for that launch's selected base, not
+authorization to prepare packages. The SDK carries it as an additive field on
+protocol 3. Older protocol-3 hosts omit it, older providers ignore it, and new
+providers may also ignore it. New peers preserve ordered repeats and distinguish
+omitted Python settings from an explicitly empty Python object.
+
+Invalid outgoing advice and malformed or invalid incoming advice are omitted.
+On the host, valid blocks are retained whole in launch order as space allows
+after accounting for required fields, protobuf framing, and any log listener
+registration. The host also caps advice evaluation per Submit, including work
+spent on discarded blocks, independently of retained wire bytes. The work
+allowance counts inspected input bytes, blocks, and strings, up to the smaller
+of the negotiated message limit and 4,194,304 units. Later fitting blocks can
+still be retained while both budgets allow. Required fields must fit on their
+own; a submitted launch is never retried to remove advice.
 
 ## Retained launch-log retrieval
 

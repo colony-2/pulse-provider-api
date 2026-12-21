@@ -1,3 +1,5 @@
+export GOTOOLCHAIN := go1.26.1
+
 .PHONY: check check-modules reverse-auth-check reverse-auth-check-modules reverse-shutdown-check generate release-check
 check:
 	scripts/check-candidate.sh
